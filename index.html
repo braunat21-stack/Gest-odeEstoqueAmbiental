@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard | Gestão de Estoque</title>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#182536;--muted:#6d7b8d;--line:#e5ebf2;--blue:#1769aa;--navy:#102a43;--green:#169b72;--red:#d94b55;--amber:#d99a27}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:600 14px "Segoe UI",Arial,sans-serif}
+header{background:linear-gradient(115deg,#102a43,#1769aa);color:white;padding:24px 30px}
+header .top{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+h1{font-size:25px;margin:0 0 5px}header p{margin:0;color:#d5e5f2}
+.status{font-size:12px;background:#ffffff20;padding:8px 12px;border-radius:20px}
+.header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.refresh-btn{border:0;border-radius:9px;padding:10px 16px;background:#fff;color:#123b5d;font:800 13px "Segoe UI",Arial,sans-serif;cursor:pointer;box-shadow:0 2px 8px #0002;display:flex;align-items:center;gap:8px}
+.refresh-btn:hover{background:#eaf4fc}.refresh-btn:disabled{opacity:.65;cursor:wait}.refresh-icon{font-size:16px}
+
+nav{display:flex;gap:8px;padding:14px 24px;background:#fff;border-bottom:1px solid var(--line);overflow:auto}
+nav button{border:0;background:#eef3f8;color:#42556b;padding:10px 15px;border-radius:8px;white-space:nowrap;cursor:pointer;font-weight:600}
+nav button.active{background:var(--blue);color:white}
+main{padding:22px 24px;max-width:1600px;margin:auto}.page{display:none}.page.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:0 3px 12px #19334d08;min-width:0}
+.kpi .label{font-size:13px;color:#35485c;font-weight:800}.kpi .value{font-size:25px;font-weight:850;color:#102a43;margin:9px 0 4px}.kpi .hint{font-size:12px;color:#46576b;font-weight:600}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 14px}.sub{color:var(--muted);font-size:12px;margin-top:-8px;margin-bottom:12px}
+canvas{width:100%;height:290px;display:block}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.filters input,.filters select{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);min-width:190px}
+.tablewrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}th{background:#f5f8fb;color:#52657a;position:sticky;top:0;z-index:1}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:700}.up{background:#e4f6ee;color:#08794f}.down{background:#fdebed;color:#b52f3a}.flat{background:#edf1f5;color:#586779}
+.note{padding:12px 14px;background:#fff8e9;border:1px solid #f3dfb4;border-radius:9px;color:#77561b;margin-bottom:14px;font-size:12px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+footer{padding:18px 24px;text-align:center;color:var(--muted);font-size:11px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}}
+@media(max-width:520px){main{padding:14px}.grid{grid-template-columns:1fr 1fr}.kpi .value{font-size:19px}header{padding:18px}}
+</style></head>
+<body>
+<header><div class="top"><div><h1>Gestão de Estoque</h1><p>Visão integrada dos almoxarifados e setores · Fortaleza, Juazeiro e Crato</p></div><div class="header-actions"><button id="refreshBtn" class="refresh-btn" type="button"><span class="refresh-icon">↻</span><span id="refreshLabel">ATUALIZAR</span></button><div class="status" id="status">Carregando dados...</div></div></div></header>
+<nav>
+<button class="active" data-page="geral">Visão geral</button><button data-page="setores">Setores</button><button data-page="tipos">Tipos x setores</button><button data-page="mensal">Evolução mensal</button><button data-page="materiais">Materiais</button>
+</nav>
+<main>
+<section id="geral" class="page active">
+<div class="grid" id="kpis"></div>
+<div class="cols"><div class="card"><h2>Valor em estoque por setor</h2><canvas id="chartSetores"></canvas></div><div class="card"><h2>Composição por tipo de material</h2><canvas id="chartTipos"></canvas></div></div>
+<div class="card"><h2>Maiores saldos financeiros por setor</h2><div class="tablewrap"><table id="tblTop"></table></div></div>
+</section>
+<section id="setores" class="page">
+<div class="card"><h2>Resumo por setor</h2><p class="sub">Quantidade e valor total do estoque atual em cada aba.</p><div class="tablewrap"><table id="tblSetores"></table></div></div>
+</section>
+<section id="tipos" class="page">
+<div class="card"><h2>Tipos de materiais por setor</h2><p class="sub">Valores financeiros por família/tipo, com total geral e comparação entre setores.</p><div class="filters"><select id="tipoFilter"><option value="">Todos os tipos</option></select></div><div class="tablewrap"><table id="tblTipos"></table></div></div>
+</section>
+<section id="mensal" class="page">
+<div class="note">O histórico começa a ser construído quando este monitor é executado. O arquivo guarda a última posição observada de cada mês; meses anteriores à instalação não podem ser recuperados da planilha atual.</div>
+<div class="grid" id="monthlyKpis"></div>
+<div class="cols"><div class="card"><h2>Evolução do valor total em estoque</h2><canvas id="chartMensal"></canvas></div><div class="card"><h2>Variação mês a mês</h2><canvas id="chartVariacao"></canvas></div></div>
+<div class="card"><h2>Histórico mensal</h2><div class="tablewrap"><table id="tblMensal"></table></div></div>
+</section>
+<section id="materiais" class="page">
+<div class="card"><h2>Consulta de materiais e consumo</h2><p class="sub">Consumo e cobertura são lidos das colunas H a L da planilha. Quando a média ou cobertura estiver vazia, o painel calcula: média 6 meses = consumo ÷ 6; cobertura = estoque atual ÷ média 6 meses; média 12 meses = consumo ÷ 12.</p><div class="filters"><input id="searchMaterial" placeholder="Buscar código ou descrição..."><select id="sectorFilter"><option value="">Todos os setores</option></select><select id="typeMaterialFilter"><option value="">Todos os tipos</option></select></div><div class="tablewrap"><table id="tblMateriais"></table></div></div>
+</section>
+</main><footer>Atualização automática a partir do Excel · Os valores exibidos respeitam os dados calculados nas abas de origem.</footer>
+<script>
+let DATA=null;
+function compact(v, currency=false){v=Number(v)||0;const abs=Math.abs(v);const prefix=currency?'R$ ':'';if(abs>=1000000)return prefix+(v/1000000).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi';if(abs>=100000)return prefix+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:0})+' mil';if(abs>=10000)return prefix+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil';return prefix+v.toLocaleString('pt-BR',{maximumFractionDigits:2});}
+const brl=v=>compact(v,true);
+const num=v=>compact(v,false);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function sum(a,k){return a.reduce((s,x)=>s+(Number(x[k])||0),0)}
+function aggregate(rows,key){let m={};rows.forEach(r=>{let k=r[key]||'Não informado';m[k]??={name:k,qty:0,value:0,items:0};m[k].qty+=r.qty||0;m[k].value+=r.value||0;m[k].items++});return Object.values(m)}
+function table(el,headers,rows){document.getElementById(el).innerHTML='<thead><tr>'+headers.map(h=>`<th class="${h.num?'num':''}">${h.t}</th>`).join('')+'</tr></thead><tbody>'+ (rows.length?rows.map(r=>'<tr>'+r.map((v,i)=>`<td class="${headers[i]?.num?'num':''}">${v}</td>`).join('')+'</tr>').join(''):`<tr><td colspan="${headers.length}" class="empty">Nenhum registro disponível</td></tr>`)+'</tbody>'}
+function drawBars(id,labels,values,money=false,horizontal=true){let c=document.getElementById(id),ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);if(!values.length)return;let max=Math.max(...values,1),left=horizontal?Math.min(150,w*.38):38,bottom=horizontal?22:55,top=10,plotW=w-left-15,plotH=h-top-bottom;let gap=8,bh=Math.max(7,(plotH-gap*(values.length-1))/values.length);values.forEach((v,i)=>{let y=top+i*(bh+gap),bar=plotW*v/max;ctx.fillStyle='#eaf0f6';ctx.fillRect(left,y,plotW,bh);ctx.fillStyle='#1976b9';ctx.fillRect(left,y,bar,bh);ctx.fillStyle='#35485c';ctx.font='700 11px Segoe UI';ctx.textAlign='right';ctx.fillText(labels[i].length>23?labels[i].slice(0,21)+'…':labels[i],left-8,y+bh*.72);ctx.textAlign='left';ctx.fillStyle='#536579';ctx.fillText(money?brl(v):num(v),Math.min(left+bar+5,w-75),y+bh*.72)})}
+function drawLine(id,labels,values){let c=document.getElementById(id),ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);if(!values.length)return;let max=Math.max(...values,1),min=Math.min(...values,0),pad=35,step=(w-pad*2)/Math.max(values.length-1,1);ctx.strokeStyle='#dce5ee';ctx.lineWidth=1;for(let j=0;j<4;j++){let y=15+(h-55)*j/3;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-15,y);ctx.stroke()}ctx.strokeStyle='#1677b8';ctx.lineWidth=2.5;ctx.beginPath();values.forEach((v,i)=>{let x=pad+i*step,y=15+(h-55)*(1-(v-min)/(max-min||1));i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();values.forEach((v,i)=>{let x=pad+i*step,y=15+(h-55)*(1-(v-min)/(max-min||1));ctx.fillStyle='#1677b8';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#56697d';ctx.font='700 10px Segoe UI';ctx.textAlign='center';ctx.fillText(labels[i],x,h-16)})}
+function render(d){DATA=d;let rows=d.rows||[],sectors=d.sectors||[],types=aggregate(rows,'type').sort((a,b)=>b.value-a.value),totalValue=sum(sectors,'value'),totalQty=sum(sectors,'qty'),withStock=rows.filter(r=>r.qty>0).length;
+document.getElementById('status').textContent='Atualizado: '+(d.updatedAt||'—')+' · Monitor ativo';
+document.getElementById('kpis').innerHTML=[['Valor total em estoque',brl(totalValue),'Soma do Valor Total das 14 abas'],['Quantidade em estoque',num(totalQty),'Soma do Estoque Atual'],['Materiais com saldo',num(withStock),'Linhas com quantidade maior que zero'],['Setores monitorados',num(sectors.length),'Abas de origem selecionadas']].map(x=>`<div class="card kpi"><div class="label">${x[0]}</div><div class="value">${x[1]}</div><div class="hint">${x[2]}</div></div>`).join('');
+let top=[...sectors].sort((a,b)=>b.value-a.value);drawBars('chartSetores',top.map(x=>x.sector),top.map(x=>x.value),true);
+drawBars('chartTipos',types.slice(0,9).map(x=>x.name),types.slice(0,9).map(x=>x.value),true);
+table('tblTop',[{t:'Setor'},{t:'Itens com saldo',num:true},{t:'Quantidade',num:true},{t:'Valor em estoque',num:true}],top.slice(0,10).map(x=>[esc(x.sector),num(x.itemsWithStock),num(x.qty),brl(x.value)]));
+table('tblSetores',[{t:'Setor'},{t:'Materiais cadastrados',num:true},{t:'Itens com saldo',num:true},{t:'Quantidade total',num:true},{t:'Valor total',num:true}],sectors.map(x=>[esc(x.sector),num(x.items),num(x.itemsWithStock),num(x.qty),brl(x.value)]));
+let typeNames=[...new Set(rows.map(r=>r.type||'Não informado'))].sort();document.getElementById('tipoFilter').innerHTML='<option value="">Todos os tipos</option>'+typeNames.map(x=>`<option>${esc(x)}</option>`).join('');
+document.getElementById('sectorFilter').innerHTML='<option value="">Todos os setores</option>'+sectors.map(x=>`<option>${esc(x.sector)}</option>`).join('');
+document.getElementById('typeMaterialFilter').innerHTML='<option value="">Todos os tipos</option>'+typeNames.map(x=>`<option>${esc(x)}</option>`).join('');
+renderTypes();renderMaterials();
+let hist=d.history||[],last=hist[hist.length-1],prev=hist[hist.length-2],delta=last&&prev?last.value-prev.value:0,pct=prev&&prev.value?delta/prev.value*100:0;
+document.getElementById('monthlyKpis').innerHTML=[['Meses registrados',hist.length,'Histórico desde a ativação do monitor'],['Última posição',last?brl(last.value):'—',last?last.month:'Aguardando primeiro registro'],['Variação vs. mês anterior',last&&prev?brl(delta):'—',last&&prev?(pct>=0?'Aumento de ':'Redução de ')+Math.abs(pct).toFixed(1).replace('.',',')+'%':'Será calculada no próximo mês'],['Quantidade atual',num(totalQty),'Estoque atual consolidado']].map(x=>`<div class="card kpi"><div class="label">${x[0]}</div><div class="value">${x[1]}</div><div class="hint">${x[2]}</div></div>`).join('');
+drawLine('chartMensal',hist.map(x=>x.label),hist.map(x=>x.value));
+drawBars('chartVariacao',hist.slice(1).map(x=>x.label),hist.slice(1).map((x,i)=>x.value-hist[i].value),true);
+table('tblMensal',[{t:'Mês'},{t:'Quantidade total',num:true},{t:'Valor total',num:true},{t:'Variação',num:true},{t:'Tendência'}],hist.map((x,i)=>{let dv=i?x.value-hist[i-1].value:null;return [x.label,num(x.qty),brl(x.value),dv===null?'—':brl(dv),dv===null?'Base inicial':`<span class="pill ${dv>0?'up':dv<0?'down':'flat'}">${dv>0?'Aumentou':dv<0?'Diminuiu':'Estável'}</span>`]}));
+}
+function renderTypes(){if(!DATA)return;let filter=document.getElementById('tipoFilter').value,rows=DATA.rows.filter(r=>!filter||r.type===filter),sectors=DATA.sectors.map(s=>s.sector),types=[...new Set(rows.map(r=>r.type||'Não informado'))].sort();let out=types.map(t=>{let a=[t],total=0;sectors.forEach(s=>{let v=sum(rows.filter(r=>r.type===t&&r.sector===s),'value');a.push(brl(v));total+=v});a.push(brl(total));return a});table('tblTipos',[{t:'Tipo de material'},...sectors.map(t=>({t,num:true})),{t:'Total geral',num:true}],out)}
+function renderMaterials(){if(!DATA)return;let q=document.getElementById('searchMaterial').value.toLowerCase(),s=document.getElementById('sectorFilter').value,t=document.getElementById('typeMaterialFilter').value;let rows=DATA.rows.filter(r=>(!q||String(r.code).toLowerCase().includes(q)||String(r.description).toLowerCase().includes(q))&&(!s||r.sector===s)&&(!t||r.type===t)).slice(0,1500);table('tblMateriais',[{t:'Código'},{t:'Descrição'},{t:'Unidade'},{t:'Tipo'},{t:'Setor'},{t:'Estoque atual',num:true},{t:'Valor unitário',num:true},{t:'Valor total',num:true},{t:'Consumo (06 meses)',num:true},{t:'Consumo médio (06 meses)',num:true},{t:'Cobertura (Meses)',num:true},{t:'Consumo (12 meses)',num:true},{t:'Consumo médio (12 meses)',num:true}],rows.map(r=>[esc(r.code),esc(r.description),esc(r.unit),esc(r.type),esc(r.sector),num(r.qty),brl(r.unitValue),brl(r.value),num(r.consumption6),num(r.avgConsumption6),num(r.coverageMonths),num(r.consumption12),num(r.avgConsumption12)]))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.page).classList.add('active');setTimeout(()=>{if(DATA){drawBars('chartSetores',DATA.sectors.map(x=>x.sector),DATA.sectors.map(x=>x.value),true);drawBars('chartTipos',aggregate(DATA.rows,'type').sort((a,b)=>b.value-a.value).slice(0,9).map(x=>x.name),aggregate(DATA.rows,'type').sort((a,b)=>b.value-a.value).slice(0,9).map(x=>x.value),true);drawLine('chartMensal',(DATA.history||[]).map(x=>x.label),(DATA.history||[]).map(x=>x.value));drawBars('chartVariacao',(DATA.history||[]).slice(1).map(x=>x.label),(DATA.history||[]).slice(1).map((x,i)=>x.value-DATA.history[i].value),true)}},60)});
+document.getElementById('tipoFilter').onchange=renderTypes;['searchMaterial','sectorFilter','typeMaterialFilter'].forEach(id=>document.getElementById(id).addEventListener(id==='searchMaterial'?'input':'change',renderMaterials));
+async function load(force=false){try{let r=await fetch('/dados.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('Aguardando arquivo de dados');let d=await r.json();if(force||!DATA||d.updatedAt!==DATA.updatedAt)render(d)}catch(e){document.getElementById('status').textContent='Aguardando sincronização com o Excel...'}}
+const refreshBtn=document.getElementById('refreshBtn');refreshBtn.addEventListener('click',async()=>{if(refreshBtn.disabled)return;refreshBtn.disabled=true;document.getElementById('refreshLabel').textContent='ATUALIZANDO...';document.getElementById('status').textContent='Solicitando leitura do Excel...';try{const r=await fetch('/atualizar?ts='+Date.now(),{cache:'no-store'});const result=await r.json();if(!r.ok||!result.ok)throw new Error(result.message||'Não foi possível atualizar');await load(true);document.getElementById('status').textContent='Atualizado manualmente · '+(DATA?.updatedAt||'')}catch(e){document.getElementById('status').textContent='Falha na atualização: '+e.message}finally{refreshBtn.disabled=false;document.getElementById('refreshLabel').textContent='ATUALIZAR'}});
+load();setInterval(load,4000);window.addEventListener('resize',()=>{if(DATA){drawBars('chartSetores',DATA.sectors.map(x=>x.sector),DATA.sectors.map(x=>x.value),true);let t=aggregate(DATA.rows,'type').sort((a,b)=>b.value-a.value).slice(0,9);drawBars('chartTipos',t.map(x=>x.name),t.map(x=>x.value),true);drawLine('chartMensal',(DATA.history||[]).map(x=>x.label),(DATA.history||[]).map(x=>x.value))}});
+</script></body></html>
