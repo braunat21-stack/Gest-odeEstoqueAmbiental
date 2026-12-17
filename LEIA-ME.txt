@@ -1,0 +1,7 @@
+VERSÃO COM SALDO DINÂMICO POR LOCAL/SETOR
+Caminho do Excel já configurado:
+C:\Users\thiago.bdsilva\OneDrive - AEGEA Saneamento e Participações S.A\Desktop\ARQUIVO I.A\ESTOQUE UNIFICADO AMBIENTAL CE.xlsx
+
+O resultado da pesquisa agora mostra colunas para TODOS os locais/setores existentes no cabeçalho do Excel, inclusive quando o saldo é zero. Quando novos saldos forem lançados e salvos, as quantidades de cada local aparecerão na atualização automática ou no botão "Atualizar Excel agora".
+A planilha tem colunas alternadas por local/setor: quantidade e coluna "Saldo Estoque" (valor). O dashboard mantém total quantidade e total em R$, e inclui o saldo em quantidade de cada local/setor.
+Iniciar: execute INICIAR_PAINEL.bat e mantenha a janela PowerShell aberta.
