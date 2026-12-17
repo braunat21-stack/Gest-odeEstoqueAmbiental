@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel de Estoque | Ambiental CE</title>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#152238;--muted:#66758a;--accent:#087f8c;--line:#e4eaf1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px "Segoe UI",Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,#102b46,#087f8c);color:white;padding:26px 4vw 22px}header h1{margin:0 0 8px;font-size:clamp(22px,3vw,32px)}header p{margin:0;color:#d9f0f3}
+main{max-width:1500px;margin:auto;padding:22px 3vw 36px}.top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.status{font-size:12px;color:var(--muted)}.filters{display:flex;gap:9px;flex-wrap:wrap}.filters input,.filters select{padding:10px 12px;border:1px solid #d4deea;border-radius:9px;background:white;min-width:180px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 3px 12px #17314d08}.kpi small{color:var(--muted);font-weight:600}.kpi strong{display:block;font-size:clamp(20px,2.4vw,30px);margin-top:9px;overflow-wrap:anywhere}.kpi span{display:block;color:var(--muted);font-size:12px;margin-top:5px}
+.charts{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-top:14px}.card h2{font-size:16px;margin:0 0 15px}.chart{height:300px;position:relative}.chart canvas{width:100%;height:100%}
+.tablebox{margin-top:14px;overflow:auto;max-height:430px}.tablebox table{border-collapse:collapse;width:100%;font-size:12px}.tablebox th{position:sticky;top:0;background:#eef4f8;text-align:left}.tablebox td,.tablebox th{padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}.tablebox tr:hover{background:#f7fbfd}
+.note{color:var(--muted);font-size:12px;margin-top:14px}.error{color:#b42318;background:#fff1f0;padding:12px;border-radius:9px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}}@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Estoque Unificado · Ambiental CE</h1><p>Visão consolidada de saldo, valor e distribuição por setor</p></header>
+<main><div class="top"><div class="status" id="status">Conectando ao Excel...</div><div class="filters"><input id="search" placeholder="Buscar código ou descrição"><select id="type"><option value="">Todos os tipos</option></select><button id="refreshNow" style="border:0;border-radius:9px;padding:10px 14px;background:#087f8c;color:white;font-weight:600;cursor:pointer">Atualizar Excel agora</button></div></div>
+<div id="error"></div><section class="grid" id="kpis"></section>
+<section class="charts"><div class="card"><h2>Valor de estoque por setor</h2><div class="chart"><canvas id="sectorChart"></canvas></div></div><div class="card"><h2>Materiais por tipo</h2><div class="chart"><canvas id="typeChart"></canvas></div></div></section>
+<section class="card tablebox"><h2>Materiais com saldo · busca dinâmica</h2><table><thead id="tableHead"><tr><th>Código</th><th>Descrição</th><th>Un.</th><th>Tipo</th><th>Saldo total</th><th>Valor total</th></tr></thead><tbody id="rows"></tbody></table></section>
+<p class="note">Atualização automática: o servidor local monitora o Excel e atualiza os dados após salvar. O navegador também consulta os dados periodicamente.</p></main>
+<script>
+let data={items:[]};
+const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const num=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+function filtered(){let q=document.querySelector('#search').value.toLowerCase(),t=document.querySelector('#type').value;return data.items.filter(x=>(!q||(x.codigo+' '+x.descricao).toLowerCase().includes(q))&&(!t||x.tipo===t));}
+function totals(items){let qty=0,val=0;items.forEach(x=>x.setores.forEach(s=>{qty+=s.quantidade;val+=s.valor}));return{qty,val};}
+function drawBars(canvas,labels,values,format){let c=canvas,ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);let max=Math.max(...values,1),left=8,right=54,top=10,bottom=24,usable=h-top-bottom;values.forEach((v,i)=>{let y=top+i*(usable/Math.max(values.length,1)),bar=Math.max(3,(w-left-right)*v/max);ctx.fillStyle='#087f8c';ctx.fillRect(left,y,bar,Math.min(23,usable/values.length-5));ctx.fillStyle='#53657a';ctx.font='11px Segoe UI';ctx.textAlign='left';ctx.fillText(labels[i].slice(0,25),left,y+12);ctx.textAlign='right';ctx.fillStyle='#152238';ctx.fillText(format(v),Math.min(w-3,left+bar+48),y+12);});}
+function drawDonut(canvas,labels,values){let c=canvas,ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;c.width=w*d;c.height=h*d;ctx.scale(d,d);let total=values.reduce((a,b)=>a+b,0)||1,cx=w*.36,cy=h*.48,r=Math.min(w*.27,h*.35),a=-Math.PI/2;let colors=['#087f8c','#2e6da4','#6c8fbb','#89b7b2','#f0a44b','#9a7ac1','#c86b70','#78909c'];values.forEach((v,i)=>{let b=a+v/total*Math.PI*2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,a,b);ctx.closePath();ctx.fillStyle=colors[i%colors.length];ctx.fill();a=b;});ctx.font='11px Segoe UI';ctx.textAlign='left';labels.slice(0,10).forEach((l,i)=>{ctx.fillStyle=colors[i%colors.length];ctx.fillRect(w*.67,18+i*25,10,10);ctx.fillStyle='#53657a';ctx.fillText(l.slice(0,18),w*.67+15,27+i*25);});}
+function render(){let items=filtered(),t=totals(items),count=items.length,zero=items.filter(x=>!x.setores.length).length;
+document.querySelector('#kpis').innerHTML=`<div class="card kpi"><small>Materiais cadastrados</small><strong>${num(count)}</strong><span>Linhas com código/descrição</span></div><div class="card kpi"><small>Saldo total (unidades)</small><strong>${num(t.qty)}</strong><span>Somatório dos setores</span></div><div class="card kpi"><small>Valor total em estoque</small><strong>${brl(t.val)}</strong><span>Valores existentes na aba</span></div><div class="card kpi"><small>Itens sem saldo identificado</small><strong>${num(zero)}</strong><span>Sem quantidade ou valor positivo</span></div>`;
+let sectors={};let types={};items.forEach(x=>{types[x.tipo||'Não informado']=(types[x.tipo||'Não informado']||0)+1;x.setores.forEach(s=>sectors[s.nome]=(sectors[s.nome]||0)+s.valor);});
+let ss=Object.entries(sectors).sort((a,b)=>b[1]-a[1]).slice(0,12);drawBars(document.querySelector('#sectorChart'),ss.map(x=>x[0]),ss.map(x=>x[1]),brl);
+let ts=Object.entries(types).sort((a,b)=>b[1]-a[1]).slice(0,8);drawDonut(document.querySelector('#typeChart'),ts.map(x=>x[0]),ts.map(x=>x[1]));
+// A planilha organiza cada local/setor em colunas alternadas: quantidade e "Saldo Estoque" (valor).
+// A pesquisa mostra todas as áreas, inclusive saldo zero, e reflete qualquer saldo futuro.
+let sectorNames=(data.headers||[]).filter((h,i)=>i>=4&&i%2===0&&h&&String(h).trim()!=='Saldo Estoque').map(h=>String(h));
+document.querySelector('#tableHead').innerHTML='<tr><th>Código</th><th>Descrição</th><th>Un.</th><th>Tipo</th><th>Saldo total</th><th>Valor total</th>'+sectorNames.map(n=>'<th>'+n+' (qtd.)</th>').join('')+'</tr>';
+document.querySelector('#rows').innerHTML=items.slice(0,500).map(x=>{let z=totals([x]),map={};x.setores.forEach(s=>map[s.nome]=s);return `<tr><td>${x.codigo}</td><td>${x.descricao}</td><td>${x.unidade}</td><td>${x.tipo}</td><td>${num(z.qty)}</td><td>${brl(z.val)}</td>`+sectorNames.map(n=>`<td>${num(map[n]?map[n].quantidade:0)}</td>`).join('')+'</tr>'}).join('');
+}
+async function load(){try{let r=await fetch('/dados.json?ts='+Date.now(),{cache:'no-store'});data=await r.json();document.querySelector('#error').innerHTML=data.ok===false?`<div class="error">${data.error}</div>`:'';document.querySelector('#status').textContent='Fonte: Excel local · atualizado em '+(data.updated||'—');let sel=document.querySelector('#type'),old=sel.value;sel.innerHTML='<option value="">Todos os tipos</option>'+[...new Set(data.items.map(x=>x.tipo).filter(Boolean))].sort().map(x=>`<option>${x}</option>`).join('');sel.value=old;render();}catch(e){document.querySelector('#status').textContent='Servidor não conectado. Execute INICIAR_PAINEL.bat';}}
+document.querySelector('#search').addEventListener('input',render);document.querySelector('#type').addEventListener('change',render);
+document.querySelector('#refreshNow').addEventListener('click',async()=>{let b=document.querySelector('#refreshNow');b.disabled=true;b.textContent='Lendo Excel...';try{let r=await fetch('/refresh?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('Falha ao solicitar atualização');await load();}catch(e){document.querySelector('#status').textContent='Não foi possível atualizar. Confira a janela PowerShell.';}finally{b.disabled=false;b.textContent='Atualizar Excel agora';}});
+load();setInterval(load,3000);window.addEventListener('resize',render);
+</script></body></html>
